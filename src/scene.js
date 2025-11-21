@@ -1,21 +1,49 @@
 import * as THREE from 'three'
-import { createStandardMaterial } from './tools.js'
-import {loadGltf } from './tools.js'
-import { textureloader } from './tools.js'
-
+import { createStandardMaterial } from './tools.js' 
 export class Scene extends THREE.Scene {
-  constructor() {
-    super();
-    this.THREE = new THREE.Scene();
-    this.loadedObjects = {};
-  }
+    constructor() {
+        super()
+        const DirectionalLight = new THREE.DirectionalLight(0xffffff, 0,8)
+        DirectionalLight.position.set(5, 10, 7.5)
+        this.add(DirectionalLight)
+    }
+    
+    addAvatar() {
+      const avatar = new THREE.Group()
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xff0000 })
 
-  addCube() {
-    const geometry = new THREE.BoxGeometry(1, 2, 1);
-    const material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const cube = new THREE.Mesh(geometry, material);
-    cube.castShadow = true;
-    this.add(cube);
+      // Corps (boîte)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.4, 0.6), redMat)
+      body.position.set(0, 1.3, 0)
+      avatar.add(body)
+
+      // Tête (sphère)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), redMat)
+      head.position.set(0, 2.2, 0)
+      avatar.add(head)
+
+      // Bras (cylindres)
+      const armGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.9, 12)
+      const armL = new THREE.Mesh(armGeo, redMat)
+      const armR = new THREE.Mesh(armGeo, redMat)
+      armL.position.set(-0.75, 1.4, 0)
+      armR.position.set(0.75, 1.4, 0)
+      avatar.add(armL, armR)
+
+      // Jambes (cylindres)
+      const legGeo = new THREE.CylinderGeometry(0.18, 0.18, 1.0, 12)
+      const legL = new THREE.Mesh(legGeo, redMat)
+      const legR = new THREE.Mesh(legGeo, redMat)
+      legL.position.set(-0.25, 0.5, 0)
+      legR.position.set(0.25, 0.5, 0)
+      avatar.add(legL, legR)
+
+      avatar.position.y = 0
+
+      avatar.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+
+      this.add(avatar)
+      this.avatar = avatar
   }
 
   addAmbientLight() {
@@ -34,104 +62,26 @@ export class Scene extends THREE.Scene {
     this.add(plane);
   }
 
-  addDirectionalLight() 
-  {
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 4);
-    directionalLight.position.set(5, 10, 5);
-    directionalLight.target.position.set(0, 0, 0);
-    directionalLight.castShadow = true;
-    directionalLight.shadow.mapSize.width = 2048;
-    directionalLight.shadow.mapSize.height = 2048;
-    directionalLight.shadow.camera.left = -100;
-    directionalLight.shadow.camera.right = 100;
-    directionalLight.shadow.camera.top = 100;
-    directionalLight.shadow.camera.bottom = -100;
-    directionalLight.shadow.camera.near = 1;
-    directionalLight.shadow.camera.far = 200;
+  controlAvatar(avatar) {
+    const speed = 0.1;
+    const moveRight = (keyStates['ArrowRight'] || keyStates['KeyD']) ? 1 : 0;
+    const moveLeft = (keyStates['ArrowLeft'] || keyStates['KeyA']) ? 1 : 0;
+    const moveForward = (keyStates['ArrowUp'] || keyStates['KeyW']) ? 1 : 0;
+    const moveBackward = (keyStates['ArrowDown'] || keyStates['KeyS']) ? 1 : 0;
+    const moveX = moveRight - moveLeft;
+    const moveZ = moveBackward - moveForward;
+  
+    if(moveX !== 0 || moveZ !== 0) {
+      const angle = new THREE.Vector2(moveX, moveZ);
+      angle.normalize().multiplyScalar(speed);
 
-    this.add(directionalLight.target);
-    this.add(directionalLight);
-    const helper = new THREE.DirectionalLightHelper(directionalLight, 1);
-    this.add(helper);
-
-    this.directionalLight = directionalLight;
-  }
- 
-  async loadScene(url) {
-    let data;
-    try {
-      const response = await fetch(url);
-      data = await response.json();
-    } catch (e) {
-      console.error('Erreur chargement scène:', e);
-      return {};
-    }
-    if (!data?.nodes) return {};
-
-    for (const obj of data.nodes) {
-      if (!this.loadedObjects[obj.name]) {
-        try {
-          this.loadedObjects[obj.name] = await loadGltf(obj.name);
-        } catch (e) {
-          console.error('Échec modèle', obj.name, e);
-          continue;
-        }
-      }
-
-      const mesh = this.loadedObjects[obj.name].clone(true);
-
-      // Position
-      if (Array.isArray(obj.position)) {
-        mesh.position.fromArray(obj.position);
-      } else if (typeof obj.position === 'string') {
-        mesh.position.fromArray(obj.position.split(',').map(Number));
-      }
-
-      if (Array.isArray(obj.rotation) && obj.rotation.length === 3) {
-        const [rx, ry, rz] = obj.rotation;
-        mesh.rotation.set(rx, ry, rz); // convertir si nécessaire
-      } else if (typeof obj.rotation === 'string') {
-        const r = obj.rotation.split(',').map(Number);
-        if (r.length === 3) mesh.rotation.set(r[0], r[1], r[2]);
-        else if (r.length === 4) mesh.quaternion.fromArray(r);
-      }
-
-      // Scale
-      if (Array.isArray(obj.scale)) {
-        mesh.scale.fromArray(obj.scale);
-      } else if (typeof obj.scale === 'string') {
-        mesh.scale.fromArray(obj.scale.split(',').map(Number));
-      }
-
-      mesh.traverse(o => {
-        if (o.isMesh) {
-          o.userData = {
-            isSelectable: true,
-            object: mesh,
-          };
-        }
-      });
-      this.add(mesh);
-    }
-
-    const params = {};
-    if (data.params?.skybox) params.skybox = data.params.skybox;
-    if (data.params?.ground) params.ground = data.params.ground;
-    return params;
+      avatar.position.z += angle.y;
+      avatar.position.x += angle.x;
+    } 
   }
 
-  addSkybox(file) {
-  textureloader.load(
-        `skybox/${file}`,
-        (texture) => {
-            texture.mapping = THREE.EquirectangularReflectionMapping
-            texture.colorSpace = THREE.SRGBColorSpace
-            texture.environment = true
-            this.background = texture;      
-        })
+  render(renderer, camera) {
+    camera.update()
+    renderer.render(this, camera)
   }
-
-  changeGround(texture, repeats) {
-    this.ground.material  = createStandardMaterial(texture, repeats)
-}
 }
