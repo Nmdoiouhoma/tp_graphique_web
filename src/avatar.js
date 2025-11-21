@@ -24,6 +24,14 @@ export class Avatar extends THREE.Group {
     this.isMoving = false
     this.velocity = new THREE.Vector3()
     this.speedRatio = 0
+
+
+    // saut
+    this.groundY = 0 
+    this.gravity = 20
+    this.jumpSpeed = 8
+    this.isGrounded = true
+    this._jumpHeld = false 
   }
 
   addAvatar() {
@@ -123,7 +131,7 @@ export class Avatar extends THREE.Group {
 
     let yawBasis = this.rotation.y
     if (camera && camera.followTarget === this) {
-      yawBasis = camera.yaw + Math.PI // caméra regarde vers avatar, on inverse
+      yawBasis = camera.yaw + Math.PI 
     }
 
     // Vecteur avant (horizontal)
@@ -151,16 +159,22 @@ export class Avatar extends THREE.Group {
       this.returnToIdle(delta)
     }
 
+    // Accélération/décélération horizontale (X,Z) uniquement
     const wantsVelocity = this.isMoving ? _moveVec.clone().multiplyScalar(this.maxSpeed) : _zeroVec
-    const accelRate = (wantsVelocity.lengthSq() > this.velocity.lengthSq()) ? this.accel : this.decel
+    const accelRate = (wantsVelocity.lengthSq() > (this.velocity.x*this.velocity.x + this.velocity.z*this.velocity.z)) ? this.accel : this.decel
     const lerpFactor = 1 - Math.exp(-accelRate * delta)
     _desiredVel.copy(wantsVelocity)
-    this.velocity.lerp(_desiredVel, lerpFactor)
+    // Lerp sur X,Z, conserver Y tel quel (vertical géré par la physique)
+    this.velocity.x += ( _desiredVel.x - this.velocity.x ) * lerpFactor
+    this.velocity.z += ( _desiredVel.z - this.velocity.z ) * lerpFactor
 
+    // Intégration horizontale
     this.position.x += this.velocity.x * delta
     this.position.z += this.velocity.z * delta
 
-    const speedRatio = this.velocity.length() / this.maxSpeed
+    // Vitesse horizontale pour l’animation
+    const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z)
+    const speedRatio = horizontalSpeed / this.maxSpeed
     this.speedRatio = THREE.MathUtils.clamp(speedRatio, 0, 1)
 
     this.walkPhase += delta * this.walkSpeedFactor * this.speedRatio
@@ -228,7 +242,28 @@ export class Avatar extends THREE.Group {
     this.velocity.lerp(_zeroVec, 1 - Math.exp(-this.decel * delta))
   }
 
-  update(delta, camera) {
+  handleJumpAndGravity(delta) {
+    // Saut
+    const spaceDown = keyStates['Space']
+    if(spaceDown && !this._jumpHeld) {
+      this.jump()
+    }
+    this._jumpHeld = spaceDown
+
+    this.position.y += this.velocity.y * delta
+
+    if(this.position.y <= this.groundY) {
+      this.position.y = this.groundY
+      this.velocity.y = 0
+      this.isGrounded = true
+    } else {
+      this.velocity.y -= this.gravity * delta
+      this.isGrounded = false
+    }
+  }
+  
+   update(delta, camera) {
     this.controlAvatar(delta, camera)
+    this.handleJumpAndGravity(delta)
   }
 }
