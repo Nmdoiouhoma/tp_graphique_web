@@ -6,6 +6,10 @@ import { UI } from './ui.js'
 
 export class Application {
   constructor() {
+    this.selectedObject = null;
+    this.selectedMesh = null;
+    this.selectedMeshMaterial = null;
+
     this.init();
   }
 
@@ -40,10 +44,14 @@ export class Application {
 
     this.ui.addSkyboxUI(this.skyboxFiles, this.skyboxParams,
     this.scene.addSkybox.bind(this.scene))
+    this.ui.addSunUI(this.scene.directionalLight);
 
     this.ui.addGroundUI(this.groundTextures, this.groundParams,
-    this.scene.addGround.bind(this.scene))
+    this.scene.changeGround.bind(this.scene))
+
+
     
+
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();

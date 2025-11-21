@@ -53,6 +53,8 @@ export class Scene extends THREE.Scene {
     this.add(directionalLight);
     const helper = new THREE.DirectionalLightHelper(directionalLight, 1);
     this.add(helper);
+
+    this.directionalLight = directionalLight;
   }
  
   async loadScene(url) {
@@ -103,12 +105,12 @@ export class Scene extends THREE.Scene {
 
       mesh.traverse(o => {
         if (o.isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-          o.userData.isSelectable = true;
+          o.userData = {
+            isSelectable: true,
+            object: mesh,
+          };
         }
       });
-
       this.add(mesh);
     }
 
@@ -129,18 +131,7 @@ export class Scene extends THREE.Scene {
         })
   }
 
-
   changeGround(texture, repeats) {
     this.ground.material  = createStandardMaterial(texture, repeats)
 }
-
-
-addSunUI(sun) {
-  const folder = this.gui.addFolder('Sun')
-  folder.addColor(new ColorGUIHelper(sun, 'color'), 'value').name('color')
-  folder.add(sun, 'intensity', 0, 10)
-  folder.add(sun.position, 'x', -100, 100)
-  folder.add(sun.position, 'z', -100, 100)
-}s
-
 }
