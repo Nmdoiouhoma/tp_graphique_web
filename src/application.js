@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { WebGLRenderer } from 'three'                   
+import { WebGLRenderer } from 'three'
 import { WebGPURenderer } from 'three/webgpu'
 import { Scene } from './scene.js'
 import { Camera } from './camera.js'
@@ -77,11 +77,12 @@ export class Application {
   }
 
   async initGameSystems() {
-    // Initialiser les systèmes de jeu
     this.inventory = new Inventory()
     this.shop = new Shop()
     this.village = new Village()
-    
+    // Armes de test (retirer plus tard)
+    // this.inventory.addItem({ id: 'sword_basic', type: 'weapon' })
+    // this.inventory.addItem({ id: 'axe_wood', type: 'weapon' })
     await this.village.createVillage()
     this.scene.add(this.village)
     this.ui = new UI(this.inventory, this.shop)
@@ -94,10 +95,10 @@ export class Application {
     this.scene.add(this.avatar)
     console.log('Avatar added to the scene')
 
-    window.addEventListener('keydown', e => { if (e.code === 'KeyF') this.camera.toggleFollow(this.avatar) }
-    )
+    this.avatar.setInventoryWeapon(this.inventory)
+    this.ui?.setAvatar(this.avatar)
 
-    // Initialiser le système d'interactions maintenant que l'avatar existe
+    window.addEventListener('keydown', e => { if (e.code === 'KeyF') this.camera.toggleFollow(this.avatar) })
     this.interactionSystem = new InteractionSystem(
       this.avatar,
       this.village,
@@ -105,6 +106,34 @@ export class Application {
       this.shop,
       this.ui
     )
+
+    // Mise à jour visuelle automatique quand l'arme change
+    window.addEventListener('weaponChange', () => {
+      this.avatar.updateWeaponEquipped()
+    })
+
+    // Gestion des touches armes
+    window.addEventListener('keydown', e => {
+      if (e.code === 'KeyR') {
+        this.inventory.cycleWeapon(1)
+      } else if (e.code === 'KeyT') {
+        this.inventory.cycleWeapon(-1)
+      } else if (e.code === 'KeyX') {
+        this.inventory.unequipWeapon()
+      } else if (e.code.startsWith('Digit')) {
+        const idx = parseInt(e.code.slice(5), 10) - 1
+        const weapons = this.inventory.getWeapons()
+        if (weapons[idx]) this.inventory.equipWeapon(weapons[idx].id)
+      } else if (e.code === 'KeyC') {
+        this.avatar?.performAttack()
+      }
+    })
+
+    window.addEventListener('mousedown', e => {
+      if (e.button === 0) {
+        this.avatar?.performAttack()
+      }
+    })
   }
 
   async initScene() {
@@ -149,7 +178,6 @@ export class Application {
       this.renderer.clear()
       return
     }
-
     const delta = this.clock.getDelta()
     if (this.avatar) this.avatar.update(delta, this.camera)
     if (this.camera) this.camera.update(delta)

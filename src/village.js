@@ -22,7 +22,7 @@ export class Village extends THREE.Group {
   }
 
   createPaths() {
-    // Créer des chemins de terre entre les maisons (style Pokémon)
+    // Créer des chemins de terre entre les maisons 
     const pathMaterial = new THREE.MeshStandardMaterial({
       color: 0x8B7355,
       roughness: 0.9,
@@ -165,8 +165,6 @@ export class Village extends THREE.Group {
   }
 
   async createHouses() {
-    // Village style Pokémon avec grille et espacement
-    // Espacement de 12 unités entre chaque maison (6 pour la maison + 6 d'espace)
     const housePositions = [
       // Ligne 1 (nord)
       { x: -40, z: -10, color: 0xD2691E },
@@ -251,7 +249,6 @@ export class Village extends THREE.Group {
       roof.castShadow = true
       this.add(roof)
 
-      // Cheminée aléatoire
       if (Math.random() > 0.5) {
         const chimneyGeometry = new THREE.BoxGeometry(0.6, 1.5, 0.6)
         const chimneyMaterial = new THREE.MeshStandardMaterial({ color: 0x555555 })
@@ -290,17 +287,17 @@ export class Village extends THREE.Group {
     const supportGeometry = new THREE.BoxGeometry(0.2, 1.5, 0.2)
     const supportMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 })
     const support1 = new THREE.Mesh(supportGeometry, supportMaterial)
-    support1.position.set(-20.5, 1.5, -15) // Position ajustée
+    support1.position.set(-20.5, 1.5, -15) 
     this.add(support1)
     const support2 = new THREE.Mesh(supportGeometry, supportMaterial)
-    support2.position.set(-19.5, 1.5, -15) // Position ajustée
+    support2.position.set(-19.5, 1.5, -15)
     this.add(support2)
 
     const crossbar = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 0.15, 0.15),
       supportMaterial
     )
-    crossbar.position.set(-20, 1.8, -15) // Position ajustée
+    crossbar.position.set(-20, 1.8, -15)
     this.add(crossbar)
   }
 
@@ -355,7 +352,7 @@ export class Village extends THREE.Group {
         bush.position.set(pos.x, 0, pos.z)
         this.add(bush)
       } catch (e) {
-        // Fallback si le modèle n'existe pas
+    
         const bushGeometry = new THREE.SphereGeometry(0.8, 8, 8)
         const bushMaterial = new THREE.MeshStandardMaterial({ color: 0x228B22 })
         const bush = new THREE.Mesh(bushGeometry, bushMaterial)
@@ -433,7 +430,7 @@ export class Village extends THREE.Group {
   }
 
   async createForest() {
-    // Créer une forêt autour du village (encore plus éloignée avec espacement)
+    // Créer une forêt autour du village 
     const treeTypes = ['oak1', 'oak2', 'oak3', 'pine1', 'spruce1', 'birch1']
     const minTreeDistance = 8 // Distance minimale entre les arbres
     const forestZones = [
@@ -471,7 +468,7 @@ export class Village extends THREE.Group {
       return treeGroup
     }
 
-    // Charger les modèles d'arbres en parallèle (batch) avec espacement
+    
     const treePositions = []
     const placedTrees = [] // Pour vérifier l'espacement
 
@@ -536,7 +533,7 @@ export class Village extends THREE.Group {
   }
 
   isInVillage(position) {
-    // Vérifier si la position est dans la zone du village (approximativement)
+    // Vérifier si la position est dans la zone du village 
     return position.x > -50 && position.x < 10 &&
       position.z > -50 && position.z < 0
   }

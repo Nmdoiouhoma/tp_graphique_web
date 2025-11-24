@@ -30,12 +30,15 @@ export class Avatar extends THREE.Group {
     // saut
     this.groundY = 0
     this.gravity = 20
-    this.jumpSpeed = 14   
+    this.jumpSpeed = 15
     this.isGrounded = true
     this._jumpHeld = false
-
-
     this.weapon = null;
+    this.isAttacking = false
+    this.attackElapsed = 0
+    this.attackDuration = 0.4
+    this.attackCooldown = 0.35
+    this.attackCooldownTimer = 0
   }
 
   addAvatar() {
@@ -132,20 +135,26 @@ export class Avatar extends THREE.Group {
     return this.inventory.selectedWeapon || null
   }
 
+
+  setWeaponRestPose(mesh = this.weapon) {
+    if (!mesh) return
+    mesh.position.set(0.1, -0.45, 0.35)
+    mesh.rotation.set(-0.25, Math.PI / 2, 0.15)
+  }
+
   updateWeaponEquipped() {
-    const currentWeapon = this.displayCurrentWeapon();
     if (this.weapon) {
-      this.remove(this.weapon);
-      this.weapon = null;
+      this.weapon.parent?.remove(this.weapon)
+      this.weapon = null
     }
-   if (currentWeapon) {
-      const weaponMesh = currentWeapon.clone();
-      weaponMesh.scale.set(0.5, 0.5, 0.5);
-      weaponMesh.position.set(0.3, 1.5, 0);
-      weaponMesh.rotation.set(-Math.PI / 2, 0, 0);
-      this.add(weaponMesh);
-      this.weapon = weaponMesh;
-    }
+    const mesh = this.inventory?.getEquippedWeaponMesh()
+    if (!mesh) return
+    const parent = this.armR?.elbow || this
+    this.setWeaponRestPose(mesh)
+    parent.add(mesh)
+    this.weapon = mesh
+
+    console.log('Weapon equipped on avatar:', mesh.userData.weaponId)
   }
 
   controlAvatar(delta, camera) {
@@ -190,13 +199,13 @@ export class Avatar extends THREE.Group {
     if (!this.isMoving) {
       this.returnToIdle(delta)
     }
-    
+
     const currentMaxSpeed = this.isRunning ? this.runSpeed : this.maxSpeed
     const wantsVelocity = this.isMoving ? _moveVec.clone().multiplyScalar(currentMaxSpeed) : _zeroVec
     const accelRate = (wantsVelocity.lengthSq() > (this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z)) ? this.accel : this.decel
     const lerpFactor = 1 - Math.exp(-accelRate * delta)
     _desiredVel.copy(wantsVelocity)
-    
+
     this.velocity.x += (_desiredVel.x - this.velocity.x) * lerpFactor
     this.velocity.z += (_desiredVel.z - this.velocity.z) * lerpFactor
 
@@ -213,6 +222,7 @@ export class Avatar extends THREE.Group {
     const animationSpeedFactor = this.isRunning ? this.runSpeedFactor : this.walkSpeedFactor
     this.walkPhase += delta * animationSpeedFactor * this.speedRatio
     this.applyWalkCycle()
+    this.updateAttackState(delta)
   }
 
   applyWalkCycle() {
@@ -308,6 +318,65 @@ export class Avatar extends THREE.Group {
       }
     } else {
       this.isGrounded = false
+    }
+  }
+
+  performAttack() {
+    if (!this.inventory?.selectedWeapon) return false
+    if (this.isAttacking || this.attackCooldownTimer > 0) return false
+    this.isAttacking = true
+    this.attackElapsed = 0
+    window.dispatchEvent(new CustomEvent('weaponAttack', { detail: { weapon: this.inventory.selectedWeapon } }))
+    return true
+  }
+
+  updateAttackState(delta) {
+    if (this.attackCooldownTimer > 0) {
+      this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - delta)
+    }
+
+    if (!this.isAttacking) return
+    this.attackElapsed += delta
+    const progress = THREE.MathUtils.clamp(this.attackElapsed / this.attackDuration, 0, 1)
+    const windup = THREE.MathUtils.clamp(progress / 0.35, 0, 1)
+    const release = progress > 0.35 ? THREE.MathUtils.clamp((progress - 0.35) / 0.65, 0, 1) : 0
+    const swing = Math.sin(release * Math.PI)
+
+    if (this.armR) {
+      const shoulder = this.armR.shoulder
+      const elbow = this.armR.elbow
+      shoulder.rotation.x = THREE.MathUtils.lerp(0.15, -1.2, windup) + swing * 1.6
+      shoulder.rotation.y = -windup * 0.4 + swing * 0.6
+      shoulder.rotation.z = 0.1 + windup * 0.25
+      elbow.rotation.x = 0.3 + windup * 0.4 + swing * 0.9
+    }
+
+    if (this.armL) {
+      const shoulder = this.armL.shoulder
+      shoulder.rotation.x = THREE.MathUtils.lerp(0, 0.8, windup) - swing * 0.3
+      shoulder.rotation.y = windup * 0.2
+    }
+
+    if (this.chest) {
+      this.chest.rotation.y = -windup * 0.25 + swing * 0.35
+      this.chest.rotation.x = -0.1 * windup
+    }
+
+    if (this.head) {
+      this.head.rotation.y = -windup * 0.1 + swing * 0.15
+    }
+
+    if (this.weapon) {
+      this.weapon.rotation.x = -0.2 - swing * 0.6
+      this.weapon.rotation.y = 0.3 + swing * 0.7
+      this.weapon.position.set(0.15, -0.4, 0.5)
+    }
+
+    if (progress >= 1) {
+      this.isAttacking = false
+      this.attackElapsed = 0
+      this.attackCooldownTimer = this.attackCooldown
+      this.setWeaponRestPose()
     }
   }
   update(delta, camera) {

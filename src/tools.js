@@ -41,7 +41,6 @@ export const loadGltf = function (filename) {
     });
 }
 
-
 export const createStandardMaterial = function (texture, repeats) {
 
   const floorTexture = textureloader.load(`textures/${texture}_diff_1k.jpg`)

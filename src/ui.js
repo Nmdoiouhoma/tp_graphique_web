@@ -1,11 +1,9 @@
 export class UI {
-  constructor(inventory, shop) {
+  constructor(inventory, shop, avatar = null) {
     this.inventory = inventory
     this.shop = shop
-
+    this.avatar = avatar
     this.inventoryOpen = false
-    this.shopOpen = false
-
     this.createUI()
     this.updateInventoryDisplay()
   }
@@ -245,6 +243,10 @@ export class UI {
     this.interactionPrompt = prompt
   }
 
+  setAvatar(avatar) {
+    this.avatar = avatar
+  }
+
   updateHUD() {
     // Mettre à jour uniquement le HUD (or et arme) - appelé chaque frame
     if (this.goldDisplay) {
@@ -322,8 +324,7 @@ export class UI {
 
         slot.addEventListener('click', () => {
           if (item.type === 'weapon') {
-            this.inventory.equipWeapon(item.id)
-            this.updateInventoryDisplay()
+            this.equipWeapon(item.id)
             this.showMessage(`${item.name} équipé!`, 2000)
           }
         })
@@ -377,8 +378,7 @@ export class UI {
           const button = weaponItem.querySelector('button')
           if (button) {
             button.addEventListener('click', () => {
-              this.inventory.equipWeapon(weapon.id)
-              this.updateInventoryDisplay()
+              this.equipWeapon(weapon.id)
               this.showMessage(`${weapon.name} équipé!`, 2000)
             })
           }
@@ -465,6 +465,14 @@ export class UI {
     this.inventoryPanel.style.display = this.inventoryOpen ? 'block' : 'none'
     if (this.inventoryOpen) {
       this.updateInventoryDisplay()
+    }
+  }
+
+  equipWeapon(itemId) {
+    if (this.inventory.equipWeapon(itemId)) {
+      this.avatar?.updateWeaponEquipped()
+      this.updateInventoryDisplay()
+      this.updateHUD()
     }
   }
 
