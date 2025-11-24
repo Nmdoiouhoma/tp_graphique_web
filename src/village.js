@@ -10,14 +10,12 @@ export class Village extends THREE.Group {
   }
 
   async createVillage() {
-    // Créer des bâtiments améliorés
+    
     await this.createShop()
     await this.createHouses()
     await this.createWell()
     await this.createDecorations()
     await this.createForest()
-
-    // Créer des zones interactives
     this.createInteractiveZones()
   }
 
@@ -533,7 +531,6 @@ export class Village extends THREE.Group {
   }
 
   isInVillage(position) {
-    // Vérifier si la position est dans la zone du village 
     return position.x > -50 && position.x < 10 &&
       position.z > -50 && position.z < 0
   }

@@ -21,8 +21,8 @@ export class Camera extends THREE.PerspectiveCamera {
     this.minPitch = -0.9
     this.maxPitch = 0.3
     this.rotateSpeed = 0.003
-    this.keyboardYawSpeed = 2.5    // rad/s
-    this.keyboardPitchSpeed = 1.8  // rad/s
+    this.keyboardYawSpeed = 2.5  
+    this.keyboardPitchSpeed = 1.8
     this.lerpAlpha = 0.15
 
     // Souris
