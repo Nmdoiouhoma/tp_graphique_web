@@ -1,17 +1,18 @@
 import * as THREE from 'three'
-import { WebGLRenderer } from 'three'                   // AJOUT: fallback
+import { WebGLRenderer } from 'three'                   
 import { WebGPURenderer } from 'three/webgpu'
-import { Scene } from './scene.js'  
+import { Scene } from './scene.js'
 import { Camera } from './camera.js'
 import { Avatar } from './avatar.js'
+import { Inventory } from './inventory.js'
+import { Shop } from './shop.js'
+import { Village } from './village.js'
+import { InteractionSystem } from './interactions.js'
+import { UI } from './ui.js'
 
 export class Application {
   constructor() {
-    this.renderer = (navigator.gpu)
-      ? new WebGPURenderer({ antialias: true })
-      : new WebGLRenderer({ antialias: true })
-    this.renderer.setSize(window.innerWidth, window.innerHeight)
-    document.body.appendChild(this.renderer.domElement)
+    this.initRenderer()
 
     this.clock = new THREE.Clock()
 
@@ -25,22 +26,84 @@ export class Application {
     // initialisation input clavier
     if (!window.keyStates) window.keyStates = {}
     window.addEventListener('keydown', e => { window.keyStates[e.code] = true })
-    window.addEventListener('keyup',   e => { window.keyStates[e.code] = false })
+    window.addEventListener('keyup', e => { window.keyStates[e.code] = false })
 
     this.initParams()
     this.initCamera()
-    this.initScene()
-    this.initAvatar()
-    this.renderer.setAnimationLoop(this.render.bind(this))
+    this.initAsync()
+  }
+
+  initRenderer() {
+    try {
+      this.renderer = new WebGLRenderer({ antialias: true })
+      console.log('WebGL renderer créé')
+
+      this.renderer.setSize(window.innerWidth, window.innerHeight)
+      this.renderer.setClearColor(0x87CEEB, 1) // Couleur ciel bleu clair
+      this.renderer.shadowMap.enabled = true
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+      // Style le canvas pour qu'il couvre tout l'écran
+      this.renderer.domElement.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: 0;
+        display: block;
+        margin: 0;
+        padding: 0;
+      `
+      document.body.appendChild(this.renderer.domElement)
+      console.log('Canvas ajouté au DOM, taille:', window.innerWidth, 'x', window.innerHeight)
+    } catch (error) {
+      console.error('Erreur lors de la création du renderer:', error)
+      throw error
+    }
+  }
+
+  async initAsync() {
+    try {
+      await this.initScene()
+      await this.initGameSystems()
+      this.initAvatar()
+      console.log('Initialisation complète, démarrage du rendu')
+      this.renderer.setAnimationLoop(this.render.bind(this))
+    } catch (error) {
+      console.error('Erreur lors de l\'initialisation:', error)
+      this.renderer.setAnimationLoop(this.render.bind(this))
+    }
+  }
+
+  async initGameSystems() {
+    // Initialiser les systèmes de jeu
+    this.inventory = new Inventory()
+    this.shop = new Shop()
+    this.village = new Village()
+    
+    await this.village.createVillage()
+    this.scene.add(this.village)
+    this.ui = new UI(this.inventory, this.shop)
   }
 
   initAvatar() {
     this.avatar = new Avatar()
+    // Positionner l'avatar au centre du village
+    this.avatar.position.set(-20, 0, -5)
     this.scene.add(this.avatar)
     console.log('Avatar added to the scene')
 
-    window.addEventListener('keydown', e => 
-        { if (e.code === 'KeyF') this.camera.toggleFollow(this.avatar) }
+    window.addEventListener('keydown', e => { if (e.code === 'KeyF') this.camera.toggleFollow(this.avatar) }
+    )
+
+    // Initialiser le système d'interactions maintenant que l'avatar existe
+    this.interactionSystem = new InteractionSystem(
+      this.avatar,
+      this.village,
+      this.inventory,
+      this.shop,
+      this.ui
     )
   }
 
@@ -75,12 +138,23 @@ export class Application {
     ]
     this.groundParams = { texture: this.groundTextures[0], repeats: 100 }
   }
-  
+
   render() {
-    if (!this.scene || !this.camera || !this.renderer) return
+    if (!this.renderer) return
+
+    // Rendre même si la scène n'est pas encore prête (fond coloré)
+    if (!this.scene || !this.camera) {
+      this.renderer.clear()
+      this.renderer.setClearColor(0x87CEEB, 1)
+      this.renderer.clear()
+      return
+    }
+
     const delta = this.clock.getDelta()
     if (this.avatar) this.avatar.update(delta, this.camera)
     if (this.camera) this.camera.update(delta)
+    if (this.interactionSystem) this.interactionSystem.update(delta)
+    if (this.ui) this.ui.updateHUD()
     this.scene.render(this.renderer, this.camera)
   }
 

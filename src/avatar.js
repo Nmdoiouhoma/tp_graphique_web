@@ -3,7 +3,6 @@ import * as THREE from 'three'
 if (!window.keyStates) window.keyStates = {}
 const keyStates = window.keyStates
 
-// Vecteurs temporaires pour éviter des allocations
 const _moveVec = new THREE.Vector3()
 const _desiredVel = new THREE.Vector3()
 const _zeroVec = new THREE.Vector3()
@@ -13,25 +12,30 @@ export class Avatar extends THREE.Group {
   constructor() {
     super()
     this.addAvatar()
-    this.maxSpeed = 6
+    this.maxSpeed = 10 // Vitesse de marche
+    this.runSpeed = 20  // Vitesse de course (2x la vitesse normale)
     this.accel = 14
     this.decel = 10
     this.strafeFactor = 0.85
     this.walkAmpArm = 0.55
     this.walkAmpLeg = 0.75
     this.walkSpeedFactor = 9
+    this.runSpeedFactor = 15  // Facteur d'animation plus rapide en course
     this.walkPhase = 0
     this.isMoving = false
+    this.isRunning = false
     this.velocity = new THREE.Vector3()
     this.speedRatio = 0
 
-
     // saut
-    this.groundY = 0 
+    this.groundY = 0
     this.gravity = 20
-    this.jumpSpeed = 8
+    this.jumpSpeed = 14   
     this.isGrounded = true
-    this._jumpHeld = false 
+    this._jumpHeld = false
+
+
+    this.weapon = null;
   }
 
   addAvatar() {
@@ -119,11 +123,39 @@ export class Avatar extends THREE.Group {
     this.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
   }
 
+  setInventoryWeapon(inventory) {
+    this.inventory = inventory;
+    this.updateWeaponEquipped();
+  }
+
+  displayCurrentWeapon() {
+    return this.inventory.selectedWeapon || null
+  }
+
+  updateWeaponEquipped() {
+    const currentWeapon = this.displayCurrentWeapon();
+    if (this.weapon) {
+      this.remove(this.weapon);
+      this.weapon = null;
+    }
+   if (currentWeapon) {
+      const weaponMesh = currentWeapon.clone();
+      weaponMesh.scale.set(0.5, 0.5, 0.5);
+      weaponMesh.position.set(0.3, 1.5, 0);
+      weaponMesh.rotation.set(-Math.PI / 2, 0, 0);
+      this.add(weaponMesh);
+      this.weapon = weaponMesh;
+    }
+  }
+
   controlAvatar(delta, camera) {
     const moveRight = (keyStates['KeyD'] || keyStates['KeyE']) ? 1 : 0
     const moveLeft = (keyStates['KeyQ'] || keyStates['KeyA']) ? 1 : 0
     const moveForward = (keyStates['KeyZ'] || keyStates['KeyW']) ? 1 : 0
     const moveBackward = (keyStates['KeyS'] || keyStates['KeyX']) ? 1 : 0
+
+    // Détecter si on court (Shift maintenu)
+    this.isRunning = (keyStates['ShiftLeft'] || keyStates['ShiftRight']) && this.isGrounded
 
     const strafeAxis = moveRight - moveLeft
     const forwardAxis = moveForward - moveBackward
@@ -131,7 +163,7 @@ export class Avatar extends THREE.Group {
 
     let yawBasis = this.rotation.y
     if (camera && camera.followTarget === this) {
-      yawBasis = camera.yaw + Math.PI 
+      yawBasis = camera.yaw + Math.PI
     }
 
     // Vecteur avant (horizontal)
@@ -158,26 +190,28 @@ export class Avatar extends THREE.Group {
     if (!this.isMoving) {
       this.returnToIdle(delta)
     }
-
-    // Accélération/décélération horizontale (X,Z) uniquement
-    const wantsVelocity = this.isMoving ? _moveVec.clone().multiplyScalar(this.maxSpeed) : _zeroVec
-    const accelRate = (wantsVelocity.lengthSq() > (this.velocity.x*this.velocity.x + this.velocity.z*this.velocity.z)) ? this.accel : this.decel
+    
+    const currentMaxSpeed = this.isRunning ? this.runSpeed : this.maxSpeed
+    const wantsVelocity = this.isMoving ? _moveVec.clone().multiplyScalar(currentMaxSpeed) : _zeroVec
+    const accelRate = (wantsVelocity.lengthSq() > (this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z)) ? this.accel : this.decel
     const lerpFactor = 1 - Math.exp(-accelRate * delta)
     _desiredVel.copy(wantsVelocity)
-    // Lerp sur X,Z, conserver Y tel quel (vertical géré par la physique)
-    this.velocity.x += ( _desiredVel.x - this.velocity.x ) * lerpFactor
-    this.velocity.z += ( _desiredVel.z - this.velocity.z ) * lerpFactor
+    
+    this.velocity.x += (_desiredVel.x - this.velocity.x) * lerpFactor
+    this.velocity.z += (_desiredVel.z - this.velocity.z) * lerpFactor
 
     // Intégration horizontale
     this.position.x += this.velocity.x * delta
     this.position.z += this.velocity.z * delta
 
-    // Vitesse horizontale pour l’animation
+    // Vitesse horizontale pour l'animation
     const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z)
-    const speedRatio = horizontalSpeed / this.maxSpeed
+    const speedRatio = horizontalSpeed / currentMaxSpeed
     this.speedRatio = THREE.MathUtils.clamp(speedRatio, 0, 1)
 
-    this.walkPhase += delta * this.walkSpeedFactor * this.speedRatio
+    // Animation plus rapide quand on court
+    const animationSpeedFactor = this.isRunning ? this.runSpeedFactor : this.walkSpeedFactor
+    this.walkPhase += delta * animationSpeedFactor * this.speedRatio
     this.applyWalkCycle()
   }
 
@@ -242,27 +276,41 @@ export class Avatar extends THREE.Group {
     this.velocity.lerp(_zeroVec, 1 - Math.exp(-this.decel * delta))
   }
 
+  jump() {
+    if (this.isGrounded) {
+      this.velocity.y = this.jumpSpeed
+      this.isGrounded = false
+    }
+  }
+
   handleJumpAndGravity(delta) {
     // Saut
     const spaceDown = keyStates['Space']
-    if(spaceDown && !this._jumpHeld) {
+    if (spaceDown && !this._jumpHeld && this.isGrounded) {
       this.jump()
     }
     this._jumpHeld = spaceDown
 
+    // Appliquer la gravité
+    if (!this.isGrounded) {
+      this.velocity.y -= this.gravity * delta
+    }
+
+    // Intégration verticale
     this.position.y += this.velocity.y * delta
 
-    if(this.position.y <= this.groundY) {
+    // Vérifier le sol
+    if (this.position.y <= this.groundY) {
       this.position.y = this.groundY
-      this.velocity.y = 0
-      this.isGrounded = true
+      if (this.velocity.y <= 0) {
+        this.velocity.y = 0
+        this.isGrounded = true
+      }
     } else {
-      this.velocity.y -= this.gravity * delta
       this.isGrounded = false
     }
   }
-  
-   update(delta, camera) {
+  update(delta, camera) {
     this.controlAvatar(delta, camera)
     this.handleJumpAndGravity(delta)
   }

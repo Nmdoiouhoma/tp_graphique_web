@@ -14,7 +14,7 @@ export class Camera extends THREE.PerspectiveCamera {
 
     // Follow
     this.followTarget = null
-    this.distance = 10
+    this.distance = 4          // Distance encore plus proche
     this.height = 3.5          // hauteur ajoutée au dessus du pivot
     this.yaw = 0               // rotation horizontale
     this.pitch = -0.25         // rotation verticale (limiter)
@@ -33,8 +33,8 @@ export class Camera extends THREE.PerspectiveCamera {
   }
 
   defaultPosition() {
-    this.position.set(11, 15, 11)
-    this.lookAt(0, 0, 0)
+    this.position.set(-10, 20, -5)
+    this.lookAt(-20, 0, -20)
   }
 
   enableOrbitControls(domElement) {
